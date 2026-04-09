@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>中一好友群組</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans TC', sans-serif;
+    background: #e5ddd5;
+    min-height: 100vh;
+    color: #1a1a1a;
+  }
+
+  /* Chat app header bar */
+  .app-bar {
+    background: linear-gradient(135deg, #075e54, #128c7e);
+    padding: 14px 20px;
+    padding-top: max(14px, env(safe-area-inset-top));
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+
+  .app-bar .avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  .app-bar .chat-info {
+    flex: 1;
+  }
+
+  .app-bar .chat-name {
+    color: white;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .app-bar .chat-status {
+    color: rgba(255,255,255,0.7);
+    font-size: 12px;
+  }
+
+  .app-bar .back-icon {
+    color: white;
+    font-size: 22px;
+    cursor: pointer;
+    display: none;
+    padding: 4px;
+  }
+
+  .app-bar .back-icon.visible { display: block; }
+
+  /* Chat area */
+  .chat-area {
+    padding: 16px 12px 100px;
+    min-height: calc(100vh - 68px);
+  }
+
+  .date-divider {
+    text-align: center;
+    margin: 16px 0;
+  }
+
+  .date-divider span {
+    background: rgba(225,215,206,0.9);
+    padding: 4px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    color: #6b6b6b;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  }
+
+  /* Message bubbles */
+  .msg {
+    display: flex;
+    margin-bottom: 4px;
+    align-items: flex-end;
+    gap: 6px;
+  }
+
+  .msg.friend {
+    justify-content: flex-start;
+    padding-right: 48px;
+  }
+
+  .msg.self {
+    justify-content: flex-end;
+    padding-left: 48px;
+  }
+
+  .msg-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #128c7e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    flex-shrink: 0;
+    margin-bottom: 2px;
+  }
+
+  .bubble {
+    max-width: 85%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 14.5px;
+    line-height: 1.7;
+    position: relative;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  }
+
+  .msg.friend .bubble {
+    background: white;
+    border-top-left-radius: 4px;
+  }
+
+  .msg.self .bubble {
+    background: #dcf8c6;
+    border-top-right-radius: 4px;
+  }
+
+  .bubble .sender {
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 2px;
+    color: #128c7e;
+  }
+
+  .bubble .time {
+    font-size: 11px;
+    color: #999;
+    float: right;
+    margin-left: 10px;
+    margin-top: 4px;
+  }
+
+  .bubble strong { color: #075e54; }
+
+  .bubble ul {
+    padding-left: 16px;
+    margin: 6px 0;
+  }
+
+  .bubble li {
+    margin-bottom: 4px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .msg-gap { margin-bottom: 14px; }
+
+  /* Category selector (home) */
+  .home-chat .topic-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .topic-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: white;
+    border: none;
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-family: 'Noto Sans TC', sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    color: #1a1a1a;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    transition: transform 0.15s;
+    text-align: left;
+    width: 100%;
+  }
+
+  .topic-btn:active { transform: scale(0.97); }
+
+  .topic-btn .t-icon { font-size: 24px; }
+  .topic-btn .t-label { flex: 1; }
+  .topic-btn .t-arrow { color: #aaa; font-size: 16px; }
+
+  .topic-btn.study { border-left: 4px solid #7c5cbf; }
+  .topic-btn.social { border-left: 4px solid #e8806a; }
+  .topic-btn.emotion { border-left: 4px solid #5bb5a2; }
+  .topic-btn.puberty { border-left: 4px solid #e6a645; }
+
+  /* Song message */
+  .song-bubble {
+    background: linear-gradient(135deg, #1a1a2e, #2d2a4a) !important;
+    color: white !important;
+  }
+
+  .song-bubble .sender { color: #a29bfe !important; }
+  .song-bubble .time { color: rgba(255,255,255,0.5) !important; }
+  .song-bubble .s-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: rgba(255,255,255,0.5);
+    margin-bottom: 6px;
+  }
+  .song-bubble .s-title {
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+  .song-bubble .s-artist {
+    font-size: 13px;
+    color: rgba(255,255,255,0.6);
+    margin-bottom: 8px;
+  }
+  .song-bubble .s-reason {
+    font-size: 13px;
+    line-height: 1.6;
+    color: rgba(255,255,255,0.8);
+    border-top: 1px solid rgba(255,255,255,0.1);
+    padding-top: 8px;
+  }
+
+  /* Detail page */
+  .detail-chat { display: none; }
+  .detail-chat.active { display: block; }
+
+  /* Typing indicator */
+  .typing {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 0 4px 40px;
+  }
+
+  .typing-dots {
+    display: flex;
+    gap: 3px;
+    background: white;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border-top-left-radius: 4px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  }
+
+  .typing-dot {
+    width: 7px;
+    height: 7px;
+    background: #aaa;
+    border-radius: 50%;
+    animation: typingBounce 1.4s infinite;
+  }
+
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes typingBounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+    30% { transform: translateY(-4px); opacity: 1; }
+  }
+
+  /* Bottom input bar (decorative) */
+  .input-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #f0f0f0;
+    padding: 8px 12px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-top: 1px solid #ddd;
+  }
+
+  .input-field {
+    flex: 1;
+    background: white;
+    border: none;
+    border-radius: 20px;
+    padding: 10px 16px;
+    font-size: 15px;
+    color: #999;
+    font-family: 'Noto Sans TC', sans-serif;
+  }
+
+  .send-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #128c7e;
+    border: none;
+    color: white;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+</style>
+</head>
+<body>
+
+<!-- APP BAR -->
+<div class="app-bar">
+  <div class="back-icon" id="backIcon" onclick="goHome()">&#8249;</div>
+  <div class="avatar">🎓</div>
+  <div class="chat-info">
+    <div class="chat-name" id="chatName">中一生存指南群組</div>
+    <div class="chat-status" id="chatStatus">4個話題等緊你</div>
+  </div>
+</div>
+
+<!-- HOME CHAT -->
+<div class="chat-area home-chat" id="home">
+  <div class="date-divider"><span>今日</span></div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🎓</div>
+    <div class="bubble">
+      <div class="sender">學長/學姐</div>
+      歡迎嚟到中一！🎉
+      <br><br>
+      我哋準備咗幾個話題想同你傾吓，全部都係過來人嘅經驗。揀一個你有興趣嘅開始啦：
+      <div class="topic-cards">
+        <button class="topic-btn study" onclick="showDetail('study')">
+          <span class="t-icon">📖</span>
+          <span class="t-label">讀書計劃</span>
+          <span class="t-arrow">&#8250;</span>
+        </button>
+        <button class="topic-btn social" onclick="showDetail('social')">
+          <span class="t-icon">🤝</span>
+          <span class="t-label">社交生活</span>
+          <span class="t-arrow">&#8250;</span>
+        </button>
+        <button class="topic-btn emotion" onclick="showDetail('emotion')">
+          <span class="t-icon">🌿</span>
+          <span class="t-label">情緒自我檢測</span>
+          <span class="t-arrow">&#8250;</span>
+        </button>
+        <button class="topic-btn puberty" onclick="showDetail('puberty')">
+          <span class="t-icon">🌱</span>
+          <span class="t-label">青春期成長</span>
+          <span class="t-arrow">&#8250;</span>
+        </button>
+      </div>
+      <span class="time">15:30</span>
+    </div>
+  </div>
+
+  <div class="typing">
+    <div class="typing-dots">
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+      <div class="typing-dot"></div>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap" style="margin-top: 8px;">
+    <div class="msg-avatar">🎓</div>
+    <div class="bubble">
+      唔使驚，慢慢睇就得㗎 😊
+      <span class="time">15:30</span>
+    </div>
+  </div>
+</div>
+
+<!-- STUDY CHAT -->
+<div class="chat-area detail-chat" id="study">
+  <div class="date-divider"><span>今日</span></div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">📖</div>
+    <div class="bubble">
+      <div class="sender">讀書小幫手</div>
+      中學嘅學習同小學好唔同！但唔使太擔心，等我同你分享幾個實用貼士 💪
+      <span class="time">15:31</span>
+    </div>
+  </div>
+
+  <div class="msg self msg-gap">
+    <div class="bubble">
+      我成日覺得好多嘢溫，唔知點開始...
+      <span class="time">15:31</span>
+    </div>
+  </div>
+
+  <div class="msg friend">
+    <div class="msg-avatar">📖</div>
+    <div class="bubble">
+      <div class="sender">讀書小幫手</div>
+      完全明白！好多人都係咁，你唔係一個人嘅 😊
+      <span class="time">15:32</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">📖</div>
+    <div class="bubble">
+      重點唔係讀得多，而係<strong>讀得聰明</strong>。我好希望以前有人同我講呢樣嘢！
+      <span class="time">15:32</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">📖</div>
+    <div class="bubble">
+      <div class="sender">讀書小幫手</div>
+      <strong>第一步：由簡單嘅習慣開始</strong>
+      <br><br>
+      你唔需要一個完美嘅時間表。揀一個每日固定嘅時間（就算得30分鐘！），然後堅持落去。
+      <br><br>
+      持之以恆永遠好過臨急抱佛腳 💡
+      <span class="time">15:33</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">📖</div>
+    <div class="bubble">
+      <div class="sender">讀書小幫手</div>
+      <strong>三步學習法：</strong>
+      <ul>
+        <li>📋 <strong>預習</strong> — 瞓覺前花5分鐘掃一掃聽日嘅課題</li>
+        <li>👂 <strong>專心</strong> — 上堂認真聽（慳返好多溫書時間！）</li>
+        <li>📝 <strong>複習</strong> — 放學後用15分鐘睇返筆記</li>
+      </ul>
+      <span class="time">15:34</span>
+    </div>
+  </div>
+
+  <div class="msg self msg-gap">
+    <div class="bubble">
+      但有時真係好大壓力 😩
+      <span class="time">15:34</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">📖</div>
+    <div class="bubble">
+      <div class="sender">讀書小幫手</div>
+      聽到你！試吓將大任務拆成細細嘅步驟。
+      <br><br>
+      「溫習考試」聽落好驚 😱<br>
+      「睇第12至15頁」就做到啦 ✅
+      <br><br>
+      每一個小小嘅進步都係一個勝利！
+      <span class="time">15:35</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">📖</div>
+    <div class="bubble">
+      仲有 — <strong>問人幫手係完全冇問題嘅</strong>。老師、同學、甚至YouTube教學都得。
+      <br><br>
+      叻嘅人唔係乜都識，而係識得點樣搵到答案 🔍
+      <span class="time">15:35</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">📖</div>
+    <div class="bubble song-bubble">
+      <div class="s-label">🎵 送畀你嘅歌</div>
+      <div class="s-title">「Level Up」</div>
+      <div class="s-artist">Ciara</div>
+      <div class="s-reason">因為你每行一步，都係喺升級緊。繼續加油！🚀</div>
+      <span class="time">15:36</span>
+    </div>
+  </div>
+</div>
+
+<!-- SOCIAL CHAT -->
+<div class="chat-area detail-chat" id="social">
+  <div class="date-divider"><span>今日</span></div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🤝</div>
+    <div class="bubble">
+      <div class="sender">社交達人</div>
+      新學校新朋友！又興奮又驚？呢個好正常 😄
+      <span class="time">15:31</span>
+    </div>
+  </div>
+
+  <div class="msg self msg-gap">
+    <div class="bubble">
+      我覺得其他人好似已經有班friend，淨係得我一個...
+      <span class="time">15:31</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🤝</div>
+    <div class="bubble">
+      <div class="sender">社交達人</div>
+      信我 — 差唔多每個人一開始都係咁諗嘅！你絕對唔係一個人 🤗
+      <span class="time">15:32</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🤝</div>
+    <div class="bubble">
+      <div class="sender">社交達人</div>
+      <strong>現實中識朋友嘅貼士：</strong>
+      <ul>
+        <li>你唔需要一大班人 — 一兩個真心朋友已經好夠</li>
+        <li>做嗰個先講「hi」嘅人 👋 呢個好勇敢，人哋會記住你</li>
+        <li>參加學會或活動 — 有共同興趣會容易好多</li>
+        <li>lunch坐唔同嘅人旁邊係OK嘅！</li>
+      </ul>
+      <span class="time">15:33</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🤝</div>
+    <div class="bubble">
+      <div class="sender">社交達人</div>
+      <strong>網上世界要注意：</strong>
+      <ul>
+        <li>Post之前諗一諗 — 你會唔會當面咁講？</li>
+        <li>網上嘅嘢唔一定係真。人哋只show最好嗰面</li>
+        <li>Mute、Block、Unfollow都OK 🛡️ 保護自己</li>
+        <li>永遠唔好同陌生人分享個人資料！</li>
+      </ul>
+      <span class="time">15:34</span>
+    </div>
+  </div>
+
+  <div class="msg self msg-gap">
+    <div class="bubble">
+      有人喺背後講我壞話點算... 😔
+      <span class="time">15:34</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🤝</div>
+    <div class="bubble">
+      <div class="sender">社交達人</div>
+      呢啲事一定會發生嘅，會唔舒服。但大部分學校drama都唔會持續太耐。
+      <br><br>
+      深呼吸，搵一個你信任嘅人傾吓，<strong>唔好喺嬲嘅時候做重大決定</strong> 💆
+      <span class="time">15:35</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🤝</div>
+    <div class="bubble">
+      最好嘅友誼唔係關乎受歡迎 — 而係可以喺啲人面前<strong>做返真正嘅自己</strong>。呢樣嘢需要時間，冇問題嘅 ❤️
+      <span class="time">15:36</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🤝</div>
+    <div class="bubble song-bubble">
+      <div class="s-label">🎵 送畀你嘅歌</div>
+      <div class="s-title">「Count on Me」</div>
+      <div class="s-artist">Bruno Mars</div>
+      <div class="s-reason">真正嘅友誼係互相支持。你都值得擁有呢種朋友 🤝</div>
+      <span class="time">15:36</span>
+    </div>
+  </div>
+</div>
+
+<!-- EMOTION CHAT -->
+<div class="chat-area detail-chat" id="emotion">
+  <div class="date-divider"><span>今日</span></div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🌿</div>
+    <div class="bubble">
+      <div class="sender">情緒小天使</div>
+      嗨！今日感覺點呀？ 😊 我哋傾吓情緒嘅嘢
+      <span class="time">15:31</span>
+    </div>
+  </div>
+
+  <div class="msg self msg-gap">
+    <div class="bubble">
+      有時冇原因都會突然好唔開心...
+      <span class="time">15:31</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🌿</div>
+    <div class="bubble">
+      <div class="sender">情緒小天使</div>
+      呢個完全正常嘅！有啲日子覺得好正，有啲日子乜都冇原因就覺得好攰好煩。你冇問題 — 你係人嚟嘅 💛
+      <span class="time">15:32</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🌿</div>
+    <div class="bubble">
+      <div class="sender">情緒小天使</div>
+      <strong>一個好有用嘅方法：講出嚟就冇咁驚</strong>
+      <br><br>
+      試吓講「我覺得好焦慮」、「我覺得好孤獨」。淨係畀個名佢，已經可以減低佢嘅威力。真㗎，試吓！✨
+      <span class="time">15:33</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🌿</div>
+    <div class="bubble">
+      <div class="sender">情緒小天使</div>
+      <strong>你嘅情緒工具箱 🧰</strong>
+      <ul>
+        <li>🫁 <strong>深呼吸</strong> — 吸氣4秒、屏住4秒、呼氣6秒</li>
+        <li>🏃 <strong>郁動吓</strong> — 散步、拉筋、喺房跳舞</li>
+        <li>📓 <strong>寫低佢</strong> — 將想法倒落筆記簿</li>
+        <li>💬 <strong>傾偈</strong> — 搵一個你信任嘅人</li>
+      </ul>
+      <span class="time">15:34</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🌿</div>
+    <div class="bubble">
+      <div class="sender">情緒小天使</div>
+      <strong>每週問吓自己：</strong>
+      <ul>
+        <li>我最近瞓得點？</li>
+        <li>我有冇食好、飲夠水？</li>
+        <li>上一次做開心嘅事係幾時？</li>
+        <li>有冇嘢喺心入面冇同人講過？</li>
+      </ul>
+      <span class="time">15:35</span>
+    </div>
+  </div>
+
+  <div class="msg self msg-gap">
+    <div class="bubble">
+      如果真係好耐都唔開心點算？
+      <span class="time">15:35</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🌿</div>
+    <div class="bubble">
+      <div class="sender">情緒小天使</div>
+      如果唔開心超過兩個禮拜，請搵一個你信任嘅大人傾吓 — 父母、老師、學校輔導員。
+      <br><br>
+      <strong>求助係你可以做嘅最勇敢嘅事之一</strong> 💪❤️
+      <span class="time">15:36</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🌿</div>
+    <div class="bubble song-bubble">
+      <div class="s-label">🎵 送畀你嘅歌</div>
+      <div class="s-title">「Breathe Me」</div>
+      <div class="s-artist">Sia</div>
+      <div class="s-reason">需要支持係OK嘅。展露脆弱係一種力量，唔係軟弱 🌿</div>
+      <span class="time">15:36</span>
+    </div>
+  </div>
+</div>
+
+<!-- PUBERTY CHAT -->
+<div class="chat-area detail-chat" id="puberty">
+  <div class="date-divider"><span>今日</span></div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🌱</div>
+    <div class="bubble">
+      <div class="sender">成長小百科</div>
+      OK，我哋嚟傾吓一個大家都經歷緊但冇乜人公開講嘅話題 🙈
+      <span class="time">15:31</span>
+    </div>
+  </div>
+
+  <div class="msg self msg-gap">
+    <div class="bubble">
+      我覺得我嘅身體好似變咗好多... 有啲驚
+      <span class="time">15:31</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🌱</div>
+    <div class="bubble">
+      <div class="sender">成長小百科</div>
+      你唔係一個人！每個人都會經歷，只不過速度唔同。你嘅身體正在做佢應該做嘅嘢 😊
+      <span class="time">15:32</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🌱</div>
+    <div class="bubble">
+      <div class="sender">成長小百科</div>
+      <strong>發生緊咩事？</strong>
+      <br><br>
+      你嘅身體釋放多咗荷爾蒙，可能會有：突然長高、暗瘡、體味、情緒波動。全部都係正常嘅！
+      <span class="time">15:33</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🌱</div>
+    <div class="bubble">
+      <div class="sender">成長小百科</div>
+      <strong>照顧好自己嘅小貼士：</strong>
+      <ul>
+        <li>🚿 每日沖涼同用止汗劑</li>
+        <li>🧴 溫和洗面膏對付暗瘡，唔好擠！</li>
+        <li>😴 瞓8至10個鐘 — 超級重要</li>
+        <li>🍎 食好三餐，身體需要能量去成長</li>
+      </ul>
+      <span class="time">15:34</span>
+    </div>
+  </div>
+
+  <div class="msg self msg-gap">
+    <div class="bubble">
+      我覺得自己長得比人慢，好尷尬 😣
+      <span class="time">15:34</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🌱</div>
+    <div class="bubble">
+      <div class="sender">成長小百科</div>
+      每個人嘅時間表都唔同，冇所謂「啱」嘅速度。而家嘅你只係一個進行中嘅作品 — <strong>本身就應該係咁嘅</strong> 🌟
+      <span class="time">15:35</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🌱</div>
+    <div class="bubble">
+      有問題就問父母、哥哥家姐、學校護士或者醫生。佢哋都經歷過嘅。<strong>了解自己，冇任何問題係蠢嘅</strong> 💪
+      <span class="time">15:35</span>
+    </div>
+  </div>
+
+  <div class="msg friend msg-gap">
+    <div class="msg-avatar">🌱</div>
+    <div class="bubble song-bubble">
+      <div class="s-label">🎵 送畀你嘅歌</div>
+      <div class="s-title">「Beautiful」</div>
+      <div class="s-artist">Christina Aguilera</div>
+      <div class="s-reason">無論你而家喺邊個階段，你都係靚嘅 — 就係而家嘅你 🌱</div>
+      <span class="time">15:36</span>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM INPUT BAR -->
+<div class="input-bar">
+  <div class="input-field">輸入訊息...</div>
+  <div class="send-btn">▶</div>
+</div>
+
+<script>
+  function showDetail(id) {
+    document.getElementById('home').style.display = 'none';
+    document.getElementById(id).classList.add('active');
+    document.getElementById('backIcon').classList.add('visible');
+
+    const names = {
+      study: '📖 讀書計劃',
+      social: '🤝 社交生活',
+      emotion: '🌿 情緒自我檢測',
+      puberty: '🌱 青春期成長'
+    };
+    document.getElementById('chatName').textContent = names[id];
+    document.getElementById('chatStatus').textContent = '你嘅好友';
+    window.scrollTo(0, 0);
+  }
+
+  function goHome() {
+    document.querySelectorAll('.detail-chat').forEach(p => p.classList.remove('active'));
+    document.getElementById('home').style.display = 'block';
+    document.getElementById('backIcon').classList.remove('visible');
+    document.getElementById('chatName').textContent = '中一生存指南群組';
+    document.getElementById('chatStatus').textContent = '4個話題等緊你';
+    window.scrollTo(0, 0);
+  }
+</script>
+
+</body>
+</html>
